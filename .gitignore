@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Face data (biometric, personal)
+Dataa/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Office lock files
+~$*

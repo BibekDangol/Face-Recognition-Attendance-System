@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Face Recognition Attendance</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f5f6f8; color: #222; }
+        h1 { text-align: center; margin-top: 0; }
+        .layout { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+        .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+        #video_feed { width: 640px; max-width: 100%; aspect-ratio: 4 / 3; background: #222; display: block; border-radius: 4px; }
+        .controls { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+        input, button { padding: 8px 12px; font-size: 15px; border-radius: 4px; border: 1px solid #bbb; }
+        button { cursor: pointer; background: #1f3864; color: #fff; border: none; }
+        button.secondary { background: #777; }
+        button.danger { background: #b3261e; padding: 4px 8px; font-size: 13px; }
+        #status { margin-top: 8px; min-height: 1.2em; color: #444; }
+        #status.error { color: #b3261e; }
+        .side { width: 360px; max-width: 100%; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { text-align: left; padding: 6px; border-bottom: 1px solid #eee; }
+        h2 { font-size: 17px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+        .scroll { max-height: 320px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>Face Recognition Attendance System</h1>
+    <div class="layout">
+        <div class="card">
+            <img id="video_feed" alt="Video feed">
+            <div class="controls">
+                <input type="text" id="name" maxlength="100" placeholder="Name for registration">
+                <button onclick="startRegistration()">Register New User</button>
+                <button onclick="startAttendance()">Take Attendance</button>
+                <button class="secondary" onclick="stopCamera()">Stop Camera</button>
+            </div>
+            <div id="status"></div>
+        </div>
+
+        <div class="side">
+            <div class="card">
+                <h2>Registered users <button class="secondary" onclick="loadUsers()">Refresh</button></h2>
+                <table><tbody id="users"></tbody></table>
+            </div>
+            <div class="card" style="margin-top: 16px">
+                <h2>Attendance log <button class="secondary" onclick="loadAttendance()">Refresh</button></h2>
+                <div class="scroll">
+                    <table>
+                        <thead><tr><th>Name</th><th>Time</th></tr></thead>
+                        <tbody id="attendance"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video_feed');
+        const statusEl = document.getElementById('status');
+
+        function setStatus(text, isError = false) {
+            statusEl.textContent = text;
+            statusEl.className = isError ? 'error' : '';
+        }
+
+        // The <img> can't read HTTP error bodies, so check first with fetch-friendly endpoints.
+        video.onerror = () => {
+            if (video.getAttribute('src')) setStatus('Video stream failed. Is the camera connected and free?', true);
+        };
+
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+
+        async function getUsers() {
+            const res = await fetch('/api/users');
+            return res.ok ? res.json() : [];
+        }
+
+        async function startRegistration() {
+            const name = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
+            if (!name) { setStatus('Please enter a name to register.', true); return; }
+            const users = await getUsers();
+            if (users.some(u => u.name.toLowerCase() === name.toLowerCase())) {
+                setStatus(`"${name}" is already registered. Delete them first to re-register.`, true);
+                return;
+            }
+            setStatus(`Registering ${name}: look at the camera until 25 samples are collected.`);
+            video.src = `/video_feed/register/${encodeURIComponent(name)}?t=${Date.now()}`;
+            // Refresh the user list a little after registration should have finished.
+            setTimeout(loadUsers, 20000);
+        }
+
+        async function startAttendance() {
+            const users = await getUsers();
+            if (!users.length) { setStatus('No registered users. Register someone first.', true); return; }
+            setStatus('Taking attendance. Recognised people are logged automatically.');
+            video.src = `/video_feed/attendance?t=${Date.now()}`;
+        }
+
+        async function stopCamera() {
+            video.removeAttribute('src');
+            await fetch('/api/stop', { method: 'POST' });
+            setStatus('Camera stopped.');
+            loadUsers();
+            loadAttendance();
+        }
+
+        async function deleteUser(name) {
+            if (!confirm(`Delete all face data for "${name}"?`)) return;
+            const res = await fetch(`/api/users/${encodeURIComponent(name)}`, { method: 'DELETE' });
+            setStatus(res.ok ? `Deleted ${name}.` : `Could not delete ${name}.`, !res.ok);
+            loadUsers();
+        }
+
+        async function loadUsers() {
+            const users = await getUsers();
+            const body = document.getElementById('users');
+            body.innerHTML = users.length ? '' : '<tr><td>No one registered yet.</td></tr>';
+            for (const u of users) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${escapeHtml(u.name)}</td><td>${u.samples} samples</td><td></td>`;
+                const btn = document.createElement('button');
+                btn.className = 'danger';
+                btn.textContent = 'Delete';
+                btn.onclick = () => deleteUser(u.name);
+                tr.lastChild.appendChild(btn);
+                body.appendChild(tr);
+            }
+        }
+
+        async function loadAttendance() {
+            const body = document.getElementById('attendance');
+            const res = await fetch('/api/attendance');
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                body.innerHTML = `<tr><td colspan="2">${escapeHtml(err.detail || 'Could not load attendance.')}</td></tr>`;
+                return;
+            }
+            const rows = await res.json();
+            body.innerHTML = rows.length
+                ? rows.map(r => `<tr><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.time)}</td></tr>`).join('')
+                : '<tr><td colspan="2">No attendance recorded yet.</td></tr>';
+        }
+
+        loadUsers();
+        loadAttendance();
+        setInterval(loadAttendance, 10000);
+    </script>
+</body>
+</html>
