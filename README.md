@@ -10,12 +10,9 @@ Python, OpenCV, DeepFace (ArcFace), TensorFlow, NumPy, FastAPI, MySQL, HTML/Java
    ```bash
    pip install -r requirements.txt
    ```
-2. Create a `.env` file in the project folder:
+2. Create a `.env` file with your MySQL password:
    ```
-   DB_HOST=localhost
-   DB_USER=root
    DB_PASSWORD=your_mysql_password
-   DB_NAME=Data
    ```
 3. Start MySQL. The database and table are created automatically.
 
