@@ -75,9 +75,28 @@ def delete_user(name: str):
     return {"name": name, "removed_samples": removed}
 
 
-@app.get("/api/attendance")
-def list_attendance(limit: int = 200):
+@app.get("/api/status")
+def camera_status():
+    return vision.status
+
+
+def _db(fn, *args):
     try:
-        return database.fetch_attendance(min(max(limit, 1), 1000))
+        return fn(*args)
     except Error as e:
         raise HTTPException(503, f"Database unavailable: {e}")
+
+
+@app.get("/api/stats")
+def stats():
+    return {"registered_users": len(face_store.registered_names()), **_db(database.fetch_stats)}
+
+
+@app.get("/api/attendance/today")
+def attendance_today():
+    return _db(database.fetch_today)
+
+
+@app.get("/api/attendance")
+def list_attendance(limit: int = 200):
+    return _db(database.fetch_attendance, min(max(limit, 1), 1000))

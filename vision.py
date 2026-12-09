@@ -16,6 +16,20 @@ _camera_lock = threading.Lock()
 _generation = 0
 _generation_lock = threading.Lock()
 
+# Live state shown in the web UI (polled via /api/status).
+status = {
+    "mode": "idle",          # idle | register | attendance
+    "name": None,            # person being registered
+    "collected": 0,
+    "target": config.SAMPLES_TO_COLLECT,
+    "recognized": [],        # names in the current frame
+    "message": None,         # last result, e.g. "Registered Bibek"
+}
+
+
+def set_status(**changes) -> None:
+    status.update(changes)
+
 
 def stop_streams() -> int:
     """Ask any running stream to stop. Returns the new generation number."""
@@ -45,6 +59,7 @@ def camera_session(timeout: float = 5.0):
         yield video, generation
     finally:
         video.release()
+        set_status(mode="idle", name=None, collected=0, recognized=[])
         _camera_lock.release()
 
 

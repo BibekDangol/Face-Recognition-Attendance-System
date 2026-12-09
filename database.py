@@ -74,6 +74,37 @@ def log_attendance(name: str, when: datetime) -> bool:
         return False
 
 
+_TODAY = f"{TIME_COLUMN} >= CURDATE() AND {TIME_COLUMN} < CURDATE() + INTERVAL 1 DAY"
+
+
+def fetch_today() -> list[dict]:
+    """One row per person seen today: first/last time and number of records."""
+    with get_connection() as conn:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            f"SELECT name, MIN({TIME_COLUMN}) AS first_seen, MAX({TIME_COLUMN}) AS last_seen, "
+            f"COUNT(*) AS records FROM attendance WHERE {_TODAY} "
+            f"GROUP BY name ORDER BY first_seen"
+        )
+        rows = cur.fetchall()
+    for row in rows:
+        row["first_seen"] = row["first_seen"].strftime("%H:%M:%S")
+        row["last_seen"] = row["last_seen"].strftime("%H:%M:%S")
+    return rows
+
+
+def fetch_stats() -> dict:
+    """Totals for the dashboard cards."""
+    with get_connection() as conn:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            f"SELECT COUNT(*) AS total_records, "
+            f"COUNT(DISTINCT CASE WHEN {_TODAY} THEN name END) AS present_today "
+            f"FROM attendance"
+        )
+        return cur.fetchone()
+
+
 def fetch_attendance(limit: int = 200) -> list[dict]:
     """Return the most recent attendance rows, newest first."""
     with get_connection() as conn:

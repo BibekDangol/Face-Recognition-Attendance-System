@@ -1,152 +1,480 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Face Recognition Attendance</title>
-    <style>
-        body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f5f6f8; color: #222; }
-        h1 { text-align: center; margin-top: 0; }
-        .layout { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
-        .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-        #video_feed { width: 640px; max-width: 100%; aspect-ratio: 4 / 3; background: #222; display: block; border-radius: 4px; }
-        .controls { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-        input, button { padding: 8px 12px; font-size: 15px; border-radius: 4px; border: 1px solid #bbb; }
-        button { cursor: pointer; background: #1f3864; color: #fff; border: none; }
-        button.secondary { background: #777; }
-        button.danger { background: #b3261e; padding: 4px 8px; font-size: 13px; }
-        #status { margin-top: 8px; min-height: 1.2em; color: #444; }
-        #status.error { color: #b3261e; }
-        .side { width: 360px; max-width: 100%; }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { text-align: left; padding: 6px; border-bottom: 1px solid #eee; }
-        h2 { font-size: 17px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
-        .scroll { max-height: 320px; overflow-y: auto; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face Recognition Attendance</title>
+<style>
+  :root {
+    --bg: #f4f6fb; --surface: #ffffff; --surface-2: #f8f9fc; --border: #e4e7ef;
+    --text: #1b2030; --muted: #6b7286; --accent: #4f46e5; --accent-soft: #eef0ff;
+    --green: #16a34a; --green-soft: #e8f7ee; --red: #dc2626; --red-soft: #fdecec;
+    --amber: #d97706; --amber-soft: #fef5e6; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.08);
+    --radius: 14px;
+  }
+  [data-theme="dark"] {
+    --bg: #0f121a; --surface: #171b26; --surface-2: #1d2230; --border: #2a3040;
+    --text: #e8ebf3; --muted: #9098ad; --accent: #818cf8; --accent-soft: #252a45;
+    --green: #4ade80; --green-soft: #15291f; --red: #f87171; --red-soft: #321a1d;
+    --amber: #fbbf24; --amber-soft: #30260f; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+  button, input { font: inherit; color: inherit; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 40px; }
+
+  /* Header */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+  .brand h1 { font-size: 18px; margin: 0; }
+  .brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  .head-right { display: flex; align-items: center; gap: 12px; }
+  #clock { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; display: grid; place-items: center; color: var(--muted); }
+  .icon-btn:hover { color: var(--text); }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.live { background: var(--red-soft); color: var(--red); border-color: transparent; }
+  .pill.live .dot { animation: pulse 1.2s infinite; }
+  .pill.reg { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 0; }
+  .card-head h2 { font-size: 15px; margin: 0; }
+  .card-body { padding: 14px 18px 18px; }
+  .muted { color: var(--muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .stat { padding: 16px 18px; display: flex; gap: 14px; align-items: center; }
+  .stat .ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+  .stat .val { font-size: 24px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .stat .lbl { color: var(--muted); font-size: 13px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .side { display: grid; gap: 20px; }
+
+  /* Camera */
+  .tabs { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+  .tab { border: 0; background: none; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 600; }
+  .tab.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .screen { position: relative; aspect-ratio: 4 / 3; background: #0b0d13; border-radius: 12px; overflow: hidden; }
+  .screen img { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .screen.on img { display: block; }
+  .placeholder { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: #8a91a6; gap: 10px; }
+  .screen.on .placeholder { display: none; }
+  .overlay { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; pointer-events: none; }
+  .overlay .pill { background: rgba(0,0,0,.55); color: #fff; border: 0; }
+  .screen:not(.on) .overlay { display: none; }
+
+  .controls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+  .controls input { flex: 1; min-width: 180px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); }
+  .controls input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-weight: 600; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost { background: var(--surface); border-color: var(--border); }
+  .btn-ghost:hover { background: var(--surface-2); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .hidden { display: none !important; }
+
+  .progress { margin-top: 14px; }
+  .progress-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .bar { height: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .recognized { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 28px; }
+  .chip { padding: 4px 10px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-weight: 600; font-size: 13px; }
+
+  /* Lists */
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 300px; overflow-y: auto; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 10px; }
+  .row:hover { background: var(--surface-2); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
+  .row .main { flex: 1; min-width: 0; }
+  .row .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .sub { color: var(--muted); font-size: 12px; }
+  .del { opacity: 0; border: 0; background: none; color: var(--red); cursor: pointer; padding: 6px; border-radius: 8px; }
+  .row:hover .del, .del:focus { opacity: 1; }
+  .del:hover { background: var(--red-soft); }
+  .empty { color: var(--muted); text-align: center; padding: 18px 8px; }
+  .count { background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+
+  /* Log */
+  .log { margin-top: 20px; }
+  .search { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); width: 240px; max-width: 100%; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: 0; }
+  .table-wrap { max-height: 360px; overflow-y: auto; }
+  .person { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .person .avatar { width: 28px; height: 28px; font-size: 11px; }
+  .num { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  /* Toasts */
+  #toasts { position: fixed; bottom: 20px; right: 20px; display: grid; gap: 10px; z-index: 10; }
+  .toast { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--accent); box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 12px 16px; border-radius: 10px; min-width: 260px; max-width: 360px; animation: slide .25s ease; }
+  .toast.error { border-left-color: var(--red); }
+  .toast.success { border-left-color: var(--green); }
+  @keyframes slide { from { transform: translateY(10px); opacity: 0; } }
+
+  @media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .stats { grid-template-columns: 1fr; } .wrap { padding: 16px; } }
+</style>
 </head>
 <body>
-    <h1>Face Recognition Attendance System</h1>
-    <div class="layout">
-        <div class="card">
-            <img id="video_feed" alt="Video feed">
-            <div class="controls">
-                <input type="text" id="name" maxlength="100" placeholder="Name for registration">
-                <button onclick="startRegistration()">Register New User</button>
-                <button onclick="startAttendance()">Take Attendance</button>
-                <button class="secondary" onclick="stopCamera()">Stop Camera</button>
-            </div>
-            <div id="status"></div>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/></svg>
+      </div>
+      <div>
+        <h1>Face Recognition Attendance</h1>
+        <p>Register faces and take attendance automatically</p>
+      </div>
+    </div>
+    <div class="head-right">
+      <span id="clock"></span>
+      <span id="camPill" class="pill"><span class="dot"></span><span>Camera idle</span></span>
+      <button class="icon-btn" id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="stats">
+    <div class="card stat">
+      <div class="ic" style="background:var(--accent-soft);color:var(--accent)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+      <div><div class="val" id="statUsers">–</div><div class="lbl">Registered users</div></div>
+    </div>
+    <div class="card stat">
+      <div class="ic" style="background:var(--green-soft);color:var(--green)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg></div>
+      <div><div class="val" id="statToday">–</div><div class="lbl">Present today</div></div>
+    </div>
+    <div class="card stat">
+      <div class="ic" style="background:var(--amber-soft);color:var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg></div>
+      <div><div class="val" id="statTotal">–</div><div class="lbl">Total records</div></div>
+    </div>
+    <div class="card stat">
+      <div class="ic" style="background:var(--red-soft);color:var(--red)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+      <div><div class="val" id="statLast" style="font-size:18px">–</div><div class="lbl">Last check-in</div></div>
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <div class="card-head">
+        <h2>Camera</h2>
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-mode="attendance" role="tab">Take attendance</button>
+          <button class="tab" data-mode="register" role="tab">Register user</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="screen" id="screen">
+          <img id="video" alt="Live camera feed">
+          <div class="placeholder">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin:auto"><path d="M23 7 16 12l7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+            <div id="placeholderText">Camera is off. Press <b>Start attendance</b> to begin.</div>
+          </div>
+          <div class="overlay">
+            <span class="pill live"><span class="dot"></span><span id="overlayMode">LIVE</span></span>
+          </div>
         </div>
 
-        <div class="side">
-            <div class="card">
-                <h2>Registered users <button class="secondary" onclick="loadUsers()">Refresh</button></h2>
-                <table><tbody id="users"></tbody></table>
-            </div>
-            <div class="card" style="margin-top: 16px">
-                <h2>Attendance log <button class="secondary" onclick="loadAttendance()">Refresh</button></h2>
-                <div class="scroll">
-                    <table>
-                        <thead><tr><th>Name</th><th>Time</th></tr></thead>
-                        <tbody id="attendance"></tbody>
-                    </table>
-                </div>
-            </div>
+        <div id="attControls" class="controls">
+          <button class="btn btn-primary" id="startAtt">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start attendance
+          </button>
+          <button class="btn btn-ghost stopBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop
+          </button>
+          <span class="muted">Recognised people are logged automatically (once every 5 min).</span>
         </div>
+
+        <div id="regControls" class="controls hidden">
+          <input id="nameInput" maxlength="100" placeholder="Full name of the person" autocomplete="off">
+          <button class="btn btn-primary" id="startReg">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Start registration
+          </button>
+          <button class="btn btn-ghost stopBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Cancel
+          </button>
+        </div>
+
+        <div id="progress" class="progress hidden">
+          <div class="progress-top"><span id="progressLabel">Collecting samples…</span><span id="progressCount" class="num">0 / 25</span></div>
+          <div class="bar"><div id="progressBar"></div></div>
+        </div>
+
+        <div id="recognized" class="recognized hidden"></div>
+      </div>
     </div>
 
-    <script>
-        const video = document.getElementById('video_feed');
-        const statusEl = document.getElementById('status');
+    <div class="side">
+      <div class="card">
+        <div class="card-head"><h2>Today's attendance</h2><span class="count" id="todayCount">0</span></div>
+        <div class="card-body"><ul class="list" id="todayList"></ul></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Registered users</h2><span class="count" id="userCount">0</span></div>
+        <div class="card-body"><ul class="list" id="userList"></ul></div>
+      </div>
+    </div>
+  </section>
 
-        function setStatus(text, isError = false) {
-            statusEl.textContent = text;
-            statusEl.className = isError ? 'error' : '';
-        }
+  <section class="card log">
+    <div class="card-head">
+      <h2>Attendance log</h2>
+      <input class="search" id="search" placeholder="Search by name or date…">
+    </div>
+    <div class="card-body">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Date</th><th>Time</th></tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
 
-        // The <img> can't read HTTP error bodies, so check first with fetch-friendly endpoints.
-        video.onerror = () => {
-            if (video.getAttribute('src')) setStatus('Video stream failed. Is the camera connected and free?', true);
-        };
+<div id="toasts"></div>
 
-        function escapeHtml(s) {
-            return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        }
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), screen = $('screen');
+let mode = 'attendance';          // selected tab
+let lastStatus = { mode: 'idle' };
+let logRows = [];
 
-        async function getUsers() {
-            const res = await fetch('/api/users');
-            return res.ok ? res.json() : [];
-        }
+// ---------- helpers ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials = n => n.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+function color(name) {
+  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 55% 50%)`;
+}
+const avatar = n => `<span class="avatar" style="background:${color(n)}">${esc(initials(n))}</span>`;
 
-        async function startRegistration() {
-            const name = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
-            if (!name) { setStatus('Please enter a name to register.', true); return; }
-            const users = await getUsers();
-            if (users.some(u => u.name.toLowerCase() === name.toLowerCase())) {
-                setStatus(`"${name}" is already registered. Delete them first to re-register.`, true);
-                return;
-            }
-            setStatus(`Registering ${name}: look at the camera until 25 samples are collected.`);
-            video.src = `/video_feed/register/${encodeURIComponent(name)}?t=${Date.now()}`;
-            // Refresh the user list a little after registration should have finished.
-            setTimeout(loadUsers, 20000);
-        }
+function toast(text, type = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = text;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
 
-        async function startAttendance() {
-            const users = await getUsers();
-            if (!users.length) { setStatus('No registered users. Register someone first.', true); return; }
-            setStatus('Taking attendance. Recognised people are logged automatically.');
-            video.src = `/video_feed/attendance?t=${Date.now()}`;
-        }
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
 
-        async function stopCamera() {
-            video.removeAttribute('src');
-            await fetch('/api/stop', { method: 'POST' });
-            setStatus('Camera stopped.');
-            loadUsers();
-            loadAttendance();
-        }
+// ---------- theme & clock ----------
+const savedTheme = localStorage.getItem('theme') ||
+  (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+document.documentElement.dataset.theme = savedTheme;
+$('themeBtn').onclick = () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('theme', t);
+};
+function tick() {
+  $('clock').textContent = new Date().toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+tick(); setInterval(tick, 15000);
 
-        async function deleteUser(name) {
-            if (!confirm(`Delete all face data for "${name}"?`)) return;
-            const res = await fetch(`/api/users/${encodeURIComponent(name)}`, { method: 'DELETE' });
-            setStatus(res.ok ? `Deleted ${name}.` : `Could not delete ${name}.`, !res.ok);
-            loadUsers();
-        }
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(btn => btn.onclick = () => {
+  if (lastStatus.mode !== 'idle') stopCamera(true);
+  mode = btn.dataset.mode;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+  $('attControls').classList.toggle('hidden', mode !== 'attendance');
+  $('regControls').classList.toggle('hidden', mode !== 'register');
+  $('placeholderText').innerHTML = mode === 'register'
+    ? 'Enter a name and press <b>Start registration</b>.<br>Keep only one face in view.'
+    : 'Camera is off. Press <b>Start attendance</b> to begin.';
+  if (mode === 'register') $('nameInput').focus();
+});
 
-        async function loadUsers() {
-            const users = await getUsers();
-            const body = document.getElementById('users');
-            body.innerHTML = users.length ? '' : '<tr><td>No one registered yet.</td></tr>';
-            for (const u of users) {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${escapeHtml(u.name)}</td><td>${u.samples} samples</td><td></td>`;
-                const btn = document.createElement('button');
-                btn.className = 'danger';
-                btn.textContent = 'Delete';
-                btn.onclick = () => deleteUser(u.name);
-                tr.lastChild.appendChild(btn);
-                body.appendChild(tr);
-            }
-        }
+// ---------- camera ----------
+function showStream(url, label) {
+  video.src = `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+  screen.classList.add('on');
+  $('overlayMode').textContent = label;
+  pollStatus();
+}
 
-        async function loadAttendance() {
-            const body = document.getElementById('attendance');
-            const res = await fetch('/api/attendance');
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                body.innerHTML = `<tr><td colspan="2">${escapeHtml(err.detail || 'Could not load attendance.')}</td></tr>`;
-                return;
-            }
-            const rows = await res.json();
-            body.innerHTML = rows.length
-                ? rows.map(r => `<tr><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.time)}</td></tr>`).join('')
-                : '<tr><td colspan="2">No attendance recorded yet.</td></tr>';
-        }
+video.onerror = () => {
+  if (!video.getAttribute('src')) return;
+  screen.classList.remove('on');
+  video.removeAttribute('src');
+  toast('The video stream stopped. Is the camera connected and not used by another app?', 'error');
+};
 
-        loadUsers();
-        loadAttendance();
-        setInterval(loadAttendance, 10000);
-    </script>
+$('startAtt').onclick = async () => {
+  try {
+    const users = await api('/api/users');
+    if (!users.length) return toast('No registered users yet. Register someone first.', 'error');
+    showStream('/video_feed/attendance', 'LIVE · Attendance');
+  } catch (e) { toast(e.message, 'error'); }
+};
+
+$('startReg').onclick = async () => {
+  const name = $('nameInput').value.trim().replace(/\s+/g, ' ');
+  if (!name) { $('nameInput').focus(); return toast('Please enter a name.', 'error'); }
+  try {
+    const users = await api('/api/users');
+    if (users.some(u => u.name.toLowerCase() === name.toLowerCase()))
+      return toast(`"${name}" is already registered. Delete them first to re-register.`, 'error');
+    showStream(`/video_feed/register/${encodeURIComponent(name)}`, `REC · ${name}`);
+    $('progress').classList.remove('hidden');
+  } catch (e) { toast(e.message, 'error'); }
+};
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('startReg').click(); });
+
+async function stopCamera(silent = false) {
+  video.removeAttribute('src');
+  screen.classList.remove('on');
+  try { await api('/api/stop', { method: 'POST' }); } catch {}
+  if (!silent) toast('Camera stopped.');
+}
+document.querySelectorAll('.stopBtn').forEach(b => b.onclick = () => stopCamera());
+
+// ---------- live status ----------
+let statusTimer;
+async function pollStatus() {
+  clearTimeout(statusTimer);
+  let s;
+  try { s = await api('/api/status'); } catch { s = { mode: 'idle' }; }
+
+  const pill = $('camPill');
+  pill.className = 'pill' + (s.mode === 'attendance' ? ' live' : s.mode === 'register' ? ' reg' : '');
+  pill.lastElementChild.textContent =
+    s.mode === 'attendance' ? 'Taking attendance' : s.mode === 'register' ? `Registering ${s.name}` : 'Camera idle';
+
+  // registration progress
+  if (s.mode === 'register') {
+    $('progress').classList.remove('hidden');
+    $('progressLabel').textContent = `Collecting samples for ${s.name}…`;
+    $('progressCount').textContent = `${s.collected} / ${s.target}`;
+    $('progressBar').style.width = `${(s.collected / s.target) * 100}%`;
+  } else if (lastStatus.mode === 'register') {
+    // registration just ended
+    const ok = s.message && s.message.startsWith('Registered');
+    if (s.message) toast(s.message, ok ? 'success' : 'error');
+    setTimeout(() => { $('progress').classList.add('hidden'); $('progressBar').style.width = '0'; }, ok ? 1500 : 0);
+    if (ok) $('nameInput').value = '';
+    video.removeAttribute('src');
+    screen.classList.remove('on');
+    loadUsers(); loadStats();
+  }
+
+  // recognised faces
+  const rec = $('recognized');
+  if (s.mode === 'attendance') {
+    rec.classList.remove('hidden');
+    rec.innerHTML = '<span class="muted">In view:</span> ' + (s.recognized.length
+      ? [...new Set(s.recognized)].map(n => `<span class="chip">${esc(n)}</span>`).join('')
+      : '<span class="muted">nobody recognised</span>');
+  } else rec.classList.add('hidden');
+
+  lastStatus = s;
+  statusTimer = setTimeout(pollStatus, s.mode === 'idle' ? 4000 : 800);
+}
+
+// ---------- data ----------
+async function loadStats() {
+  try {
+    const s = await api('/api/stats');
+    $('statUsers').textContent = s.registered_users;
+    $('statToday').textContent = s.present_today;
+    $('statTotal').textContent = s.total_records;
+  } catch {
+    const users = await api('/api/users').catch(() => []);
+    $('statUsers').textContent = users.length;
+    $('statToday').textContent = $('statTotal').textContent = '–';
+  }
+}
+
+async function loadToday() {
+  const list = $('todayList');
+  try {
+    const rows = await api('/api/attendance/today');
+    $('todayCount').textContent = rows.length;
+    list.innerHTML = rows.length ? rows.map(r => `
+      <li class="row">${avatar(r.name)}
+        <div class="main"><div class="name">${esc(r.name)}</div>
+        <div class="sub">First seen ${esc(r.first_seen)} · last ${esc(r.last_seen)}</div></div>
+        <span class="count">${r.records}×</span></li>`).join('')
+      : '<li class="empty">Nobody has checked in today.</li>';
+  } catch (e) {
+    list.innerHTML = `<li class="empty">${esc(e.message)}</li>`;
+  }
+}
+
+async function loadUsers() {
+  const list = $('userList');
+  const users = await api('/api/users').catch(() => []);
+  $('userCount').textContent = users.length;
+  list.innerHTML = users.length ? '' : '<li class="empty">No users registered yet.</li>';
+  for (const u of users) {
+    const li = document.createElement('li');
+    li.className = 'row';
+    li.innerHTML = `${avatar(u.name)}<div class="main"><div class="name">${esc(u.name)}</div>
+      <div class="sub">${u.samples} face samples</div></div>
+      <button class="del" title="Delete ${esc(u.name)}" aria-label="Delete ${esc(u.name)}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+      </button>`;
+    li.querySelector('.del').onclick = () => deleteUser(u.name);
+    list.appendChild(li);
+  }
+}
+
+async function deleteUser(name) {
+  if (!confirm(`Delete all face data for "${name}"? Their attendance records are kept.`)) return;
+  try {
+    await api(`/api/users/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    toast(`Deleted ${name}.`, 'success');
+  } catch (e) { toast(e.message, 'error'); }
+  loadUsers(); loadStats();
+}
+
+async function loadLog() {
+  try {
+    logRows = await api('/api/attendance');
+    $('statLast').textContent = logRows.length ? `${logRows[0].name} · ${logRows[0].time.slice(11, 16)}` : '–';
+    renderLog();
+  } catch (e) {
+    $('logBody').innerHTML = `<tr><td colspan="4" class="empty">${esc(e.message)}</td></tr>`;
+  }
+}
+
+function renderLog() {
+  const q = $('search').value.trim().toLowerCase();
+  const rows = q ? logRows.filter(r => r.name.toLowerCase().includes(q) || r.time.includes(q)) : logRows;
+  $('logBody').innerHTML = rows.length ? rows.map((r, i) => `
+    <tr><td class="num">${i + 1}</td>
+      <td><span class="person">${avatar(r.name)}${esc(r.name)}</span></td>
+      <td class="num">${esc(r.time.slice(0, 10))}</td>
+      <td class="num">${esc(r.time.slice(11, 19))}</td></tr>`).join('')
+    : `<tr><td colspan="4" class="empty">${q ? 'No matching records.' : 'No attendance recorded yet.'}</td></tr>`;
+}
+$('search').addEventListener('input', renderLog);
+
+function refreshData() { loadStats(); loadToday(); loadLog(); }
+
+// ---------- start ----------
+loadUsers();
+refreshData();
+pollStatus();
+setInterval(refreshData, 8000);
+</script>
 </body>
 </html>

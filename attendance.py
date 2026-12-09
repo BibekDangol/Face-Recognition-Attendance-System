@@ -27,12 +27,14 @@ def attendance_stream():
         return
 
     with vision.camera_session() as (video, generation):
+        vision.set_status(mode="attendance", message=None)
         while vision.is_current(generation):
             frame = vision.read_frame(video)
             if frame is None:
                 print("Failed to grab frame.")
                 break
 
+            seen = []
             for face in vision.detect_faces(frame):
                 name = matcher.match(face["embedding"])
                 area = face["facial_area"]
@@ -40,7 +42,9 @@ def attendance_stream():
                 vision.draw_box(frame, area, color)
                 vision.draw_text(frame, name or "Unknown", color, pos=(area["x"], max(area["y"] - 10, 20)))
                 if name:
+                    seen.append(name)
                     _record(name)
+            vision.set_status(recognized=seen)
 
             chunk = vision.to_mjpeg_chunk(frame)
             if chunk:
