@@ -1,4 +1,6 @@
 """Camera handling and face detection shared by registration and attendance."""
+from __future__ import annotations
+
 import threading
 from contextlib import contextmanager
 

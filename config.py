@@ -10,6 +10,8 @@ except ImportError:  # python-dotenv is optional; plain environment variables st
 
 # --- Face data storage ---
 DATA_DIR = "Dataa"
+FACE_STORE_FILE = os.path.join(DATA_DIR, "faces.pkl")
+# Legacy files are retained as backups after automatic migration.
 EMBEDDINGS_FILE = os.path.join(DATA_DIR, "face_embedding.pkl")
 NAMES_FILE = os.path.join(DATA_DIR, "names.pkl")
 
